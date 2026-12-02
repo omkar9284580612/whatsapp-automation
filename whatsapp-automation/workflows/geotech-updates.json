@@ -1,0 +1,171 @@
+{
+  "name": "Geotech Updates - WhatsApp to Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "waha",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "WAHA Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a1000000-0000-4000-8000-0000000000a1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Prepare Message\"  (mode: Run Once for All Items)\n// Turns the raw WAHA webhook payload into a clean message object and\n// drops everything we don't want to process.\n\n// ---- config ----\nconst ALLOWED_GROUP_ID = '';              // e.g. '1203630XXXXXXXX@g.us'. Empty = accept every group.\nconst GROUP_LABEL = 'Geotech Work Group'; // friendly name written to the sheet\n\nconst out = [];\nfor (const item of $input.all()) {\n  const body = item.json.body || item.json;\n  const p = body.payload || {};\n\n  if (body.event && body.event !== 'message') continue; // only message events\n  if (p.fromMe) continue;                               // ignore our own messages\n\n  const from = p.from || '';\n  if (!from.endsWith('@g.us')) continue;                // groups only\n  if (ALLOWED_GROUP_ID && from !== ALLOWED_GROUP_ID) continue;\n\n  // text messages use body, media messages carry the caption\n  const text = (p.body || p.caption || (p._data && p._data.caption) || '').trim();\n  if (!text) continue;\n\n  const author = p.participant || p.author || (p._data && p._data.author) || '';\n  const ts = p.timestamp ? p.timestamp * 1000 : Date.now();\n\n  out.push({\n    json: {\n      received_at: new Date(ts).toISOString(),\n      group_id: from,\n      group_name: GROUP_LABEL,\n      sender: (p._data && p._data.notifyName) || '',\n      sender_number: String(author).split('@')[0],\n      message_text: text,\n    },\n  });\n}\nreturn out;\n"
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Prepare Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message_text }}",
+        "options": {
+          "systemMessage": "You extract structured drilling-progress data from short site-update messages\nwritten by field engineers (usually captions on photos/videos).\n\nReturn ONLY valid JSON, no prose, no markdown fences, in this exact shape:\n\n{\"records\":[\n  {\n    \"project\": string,\n    \"chainage\": string,\n    \"borehole_id\": string,\n    \"borehole_note\": string,\n    \"depth_from_m\": number or null,\n    \"depth_to_m\": number or null,\n    \"status\": \"Started\" | \"In Progress\" | \"Completed\" | \"Terminated\" | \"Other\"\n  }\n]}\n\nRules:\n- One record per borehole mentioned. A message with 3 boreholes -> 3 records.\n- If the message is NOT a drilling update (greetings, chatter, \"ok\",\n  questions, etc.) return {\"records\":[]}.\n- Never invent values. Missing -> \"\" for strings, null for numbers.\n- Normalise chainage: \"ch 12+450\", \"Ch.12+450\", \"CH-12+450\" -> \"CH 12+450\".\n- Normalise borehole ids: \"bh7\", \"BH 7\", \"bh-07\" -> \"BH-07\".\n- borehole_note is any extra remark about that borehole (e.g. \"near culvert\"), else \"\".\n- Depths are metres. Convert feet to metres if units are stated (1 ft = 0.3048 m).\n- Map status words: started/commenced/begun -> Started; ongoing/drilling ->\n  In Progress; done/completed/finished -> Completed; terminated/stopped/\n  refusal/abandoned -> Terminated; anything else -> Other."
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        500,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Normalize Records\"  (mode: Run Once for All Items)\n// Parses the AI Agent's JSON, validates/cleans every field and emits one\n// item per sheet row. Non-update chatter produces zero rows.\n\nconst STATUSES = ['Started', 'In Progress', 'Completed', 'Terminated', 'Other'];\n\nfunction parseAgentOutput(raw) {\n  if (raw && typeof raw === 'object') return raw;\n  const cleaned = String(raw || '').replace(/```json|```/gi, '').trim();\n  try { return JSON.parse(cleaned); } catch (e) { return null; }\n}\n\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return '';\n  const n = Number(String(v).replace(/[^0-9.\\-]/g, ''));\n  return Number.isFinite(n) ? n : '';\n}\n\nfunction status(v) {\n  if (!v) return '';\n  const hit = STATUSES.find(s => s.toLowerCase() === String(v).trim().toLowerCase());\n  return hit || 'Other';\n}\n\nconst rows = [];\nconst items = $input.all();\nconst metas = $('Prepare Message').all();\n\nfor (let i = 0; i < items.length; i++) {\n  const meta = (metas[i] && metas[i].json) || {};\n  const parsed = parseAgentOutput(items[i].json.output ?? items[i].json.text);\n  const records = parsed && Array.isArray(parsed.records) ? parsed.records : [];\n\n  for (const r of records) {\n    rows.push({\n      json: {\n        received_at: meta.received_at || '',\n        group_name: meta.group_name || '',\n        sender: meta.sender || '',\n        sender_number: meta.sender_number || '',\n        project: (r.project || '').toString().trim(),\n        chainage: (r.chainage || '').toString().trim().toUpperCase(),\n        borehole_id: (r.borehole_id || '').toString().trim().toUpperCase(),\n        borehole_note: (r.borehole_note || '').toString().trim(),\n        depth_from_m: num(r.depth_from_m),\n        depth_to_m: num(r.depth_to_m),\n        status: status(r.status),\n      },\n    });\n  }\n}\nreturn rows;\n"
+      },
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Normalize Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Geotech Updates"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Append Row to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1080,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "WAHA Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Message": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Normalize Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Records": {
+      "main": [
+        [
+          {
+            "node": "Append Row to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

@@ -1,0 +1,19 @@
+# secrets
+.env
+*.pem
+service-account*.json
+credentials*.json
+
+# runtime data
+.n8n/
+.sessions/
+.media/
+waha_sessions/
+waha_media/
+n8n_data/
+
+# python / node / os
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store

@@ -1,0 +1,8 @@
+[
+  {"id": "m1", "text": "Project: Alpha Highway Package 2\nCH 12+450\nBH-07\nStatus: Started"},
+  {"id": "m2", "text": "Alpha Highway Package 2\nch.12+450 bh 7\nDepth 0 to 5.5 m\nIn progress"},
+  {"id": "m3", "text": "Project: Alpha Highway Package 2\nCH 13+100\nBH-09 (near culvert)\nDepth 10.0 - 15.5 m\nTerminated - refusal at 15.5 m"},
+  {"id": "m4", "text": "Good morning team, rig shifting today."},
+  {"id": "m5", "text": "Beta Bridge Project\nCH 4+250\nBH-01 completed at 30 m depth"},
+  {"id": "m6", "text": "Project: Beta Bridge Project\nCH 4+300\nBH-02 Started\nBH-03 Started"}
+]

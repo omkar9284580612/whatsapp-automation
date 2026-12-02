@@ -1,0 +1,11 @@
+{
+  "m1": [{"project": "Alpha Highway Package 2", "chainage": "CH 12+450", "borehole_id": "BH-07", "borehole_note": "", "depth_from_m": null, "depth_to_m": null, "status": "Started"}],
+  "m2": [{"project": "Alpha Highway Package 2", "chainage": "CH 12+450", "borehole_id": "BH-07", "borehole_note": "", "depth_from_m": 0, "depth_to_m": 5.5, "status": "In Progress"}],
+  "m3": [{"project": "Alpha Highway Package 2", "chainage": "CH 13+100", "borehole_id": "BH-09", "borehole_note": "near culvert", "depth_from_m": 10, "depth_to_m": 15.5, "status": "Terminated"}],
+  "m4": [],
+  "m5": [{"project": "Beta Bridge Project", "chainage": "CH 4+250", "borehole_id": "BH-01", "borehole_note": "", "depth_from_m": null, "depth_to_m": 30, "status": "Completed"}],
+  "m6": [
+    {"project": "Beta Bridge Project", "chainage": "CH 4+300", "borehole_id": "BH-02", "borehole_note": "", "depth_from_m": null, "depth_to_m": null, "status": "Started"},
+    {"project": "Beta Bridge Project", "chainage": "CH 4+300", "borehole_id": "BH-03", "borehole_note": "", "depth_from_m": null, "depth_to_m": null, "status": "Started"}
+  ]
+}

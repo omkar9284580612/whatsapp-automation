@@ -1,0 +1,14 @@
+{
+  "event": "message",
+  "session": "default",
+  "payload": {
+    "id": "false_000000000000000000@g.us_AAAAAAAAAAAAAAAAAAAA_000000000000@c.us",
+    "timestamp": 1760000000,
+    "from": "000000000000000000@g.us",
+    "fromMe": false,
+    "participant": "919999999999@c.us",
+    "body": "Project: Alpha Highway Package 2\nCH 12+450\nBH-07\nStatus: Started",
+    "hasMedia": true,
+    "_data": { "notifyName": "Field Engineer" }
+  }
+}
